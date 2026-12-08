@@ -13,6 +13,8 @@ import React from 'react';
 import { render } from '@testing-library/react-native';
 import { GearSettingsView } from './GearSettingsView';
 import { GearSettingsViewProps } from './types';
+import { ChipSelect } from '../ChipSelect';
+import { SingleSelect } from '../SingleSelect';
 import type { CyclingModeProperty, ICyclingMode } from 'incyclist-services';
 import { CyclingModeProperyType } from 'incyclist-services';
 
@@ -92,5 +94,25 @@ describe('GearSettingsView', () => {
 
         const { queryByText } = render(<GearSettingsView {...props} />);
         expect(queryByText('Secret')).toBeNull();
+    });
+
+    it.each([
+        ['4 short options', ['Disabled', 'Incyclist', 'Mixed', 'SmartTrainer'], ChipSelect],
+        ['more than 4 options', ['A', 'B', 'C', 'D', 'E'], SingleSelect],
+        ['options too long for one row', ['Advanced Smart Trainer', 'Daum Classic Mode', 'ERG'], SingleSelect],
+    ])('picks the input for %s', (_, selectOptions, expected) => {
+        const property = {
+            key: 'virtshift',
+            name: 'Virtual Shifting',
+            description: '',
+            type: CyclingModeProperyType.SingleSelect,
+            options: selectOptions,
+        };
+        const props = { ...MOCK_PROPS, options: [], properties: [property] };
+
+        const { UNSAFE_getAllByType } = render(<GearSettingsView {...props} />);
+
+        const labels = UNSAFE_getAllByType(expected as React.ComponentType<any>).map((input) => input.props.label);
+        expect(labels).toContain('Virtual Shifting');
     });
 });

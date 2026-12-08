@@ -8,6 +8,18 @@ import { EditNumber } from '../EditNumber';
 import { EditText } from '../EditText';
 import { ChipSelect } from '../ChipSelect';
 
+// wide enough for the longest labels (e.g. "Virtual Shifting") to stay on one line
+const LABEL_WIDTH = 170;
+// the chip row does not wrap, so chips are only used for sets that fit next to the label on a phone
+const MAX_CHIP_OPTIONS = 4;
+const MAX_CHIP_CHARACTERS = 40;
+
+const getSelectInput = (options: string[]) => {
+    const characters = options.reduce((sum, option) => sum + option.length, 0);
+    const fitsAsChips = options.length <= MAX_CHIP_OPTIONS && characters <= MAX_CHIP_CHARACTERS;
+    return fitsAsChips ? ChipSelect : SingleSelect;
+};
+
 /**
  * Pure view for GearSettings
  */
@@ -21,7 +33,7 @@ export const GearSettingsView = ({
     onChangeSetting,
 }: GearSettingsViewProps) => {
     const modeOptions = options.map((m) => m.getName());
-    const ModeInput = modeOptions.length <= 3 ? ChipSelect : SingleSelect;
+    const ModeInput = getSelectInput(modeOptions);
     const visibleProperties = properties.filter((p) => !p.condition || p.condition(settings));
 
     return (
@@ -34,6 +46,7 @@ export const GearSettingsView = ({
         >
             <ModeInput
                 label="Mode"
+                labelWidth={LABEL_WIDTH}
                 options={modeOptions}
                 selected={mode}
                 onValueChange={onChangeMode}
@@ -56,6 +69,7 @@ const renderProperty = (
                 <EditNumber
                     key={p.key}
                     label={p.name}
+                    labelWidth={LABEL_WIDTH}
                     value={value}
                     min={p.min}
                     max={p.max}
@@ -68,6 +82,7 @@ const renderProperty = (
                 <EditNumber
                     key={p.key}
                     label={p.name}
+                    labelWidth={LABEL_WIDTH}
                     value={value}
                     min={p.min}
                     max={p.max}
@@ -80,6 +95,7 @@ const renderProperty = (
                 <EditText
                     key={p.key}
                     label={p.name}
+                    labelWidth={LABEL_WIDTH}
                     value={value}
                     onValueChange={(v) => onChange(p.key, v)}
                 />
@@ -89,6 +105,7 @@ const renderProperty = (
                 <ChipSelect
                     key={p.key}
                     label={p.name}
+                    labelWidth={LABEL_WIDTH}
                     options={['Yes', 'No']}
                     selected={value ? 'Yes' : 'No'}
                     onValueChange={(v) => onChange(p.key, v === 'Yes')}
@@ -98,11 +115,12 @@ const renderProperty = (
             const selectOptions = (p.options ?? []).map((o) =>
                 typeof o === 'string' ? o : o.label ?? o.key ?? o.toString()
             );
-            const Input = selectOptions.length <= 3 ? ChipSelect : SingleSelect;
+            const Input = getSelectInput(selectOptions);
             return (
                 <Input
                     key={p.key}
                     label={p.name}
+                    labelWidth={LABEL_WIDTH}
                     options={selectOptions}
                     selected={value}
                     onValueChange={(v) => onChange(p.key, v)}
@@ -113,11 +131,12 @@ const renderProperty = (
             const chipOptions = (p.options ?? []).map((o) =>
                 typeof o === 'string' ? o : o.label ?? o.key ?? o.toString()
             );
-            const Input = chipOptions.length <= 3 ? ChipSelect : SingleSelect;
+            const Input = getSelectInput(chipOptions);
             return (
                 <Input
                     key={p.key}
                     label={p.name}
+                    labelWidth={LABEL_WIDTH}
                     options={chipOptions}
                     selected={value}
                     onValueChange={(v) => onChange(p.key, v)}
