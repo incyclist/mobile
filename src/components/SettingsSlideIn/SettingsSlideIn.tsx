@@ -3,6 +3,7 @@ import {
     View,
     StyleSheet,
     Animated,
+    ScrollView,
     TouchableOpacity,
     TouchableWithoutFeedback,
     useWindowDimensions,
@@ -11,6 +12,7 @@ import {
     DimensionValue,
     Dimensions
 } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import LinearGradient from 'react-native-linear-gradient';
 import { SettingsSlideInProps } from './types';
 import { colors, textSizes } from '../../theme';
@@ -22,6 +24,27 @@ const BackgroundContainer = Platform.OS === 'web' ? View : (LinearGradient as an
 const panelBackgroundStyle = Platform.OS === 'web'
     ? { backgroundColor: gradientColors[gradientColors.length - 1] }
     : { flex: 1 };
+
+const MIN_ROW_HEIGHT = 48;
+const MAX_ROW_HEIGHT = 64;
+const LIST_VERTICAL_PADDING = 12;
+
+/**
+ * Row height for the compact (full-width, short) panel, so that every section is visible without
+ * scrolling. Only when even the minimum touch-target height cannot fit all rows, the height is
+ * chosen so that the last visible row is cut in half, signalling that the list continues.
+ */
+export const computeCompactRowHeight = (available: number, count: number): number => {
+    if (count <= 0 || available <= 0) {
+        return MIN_ROW_HEIGHT;
+    }
+    const fitting = available / count;
+    if (fitting >= MIN_ROW_HEIGHT) {
+        return Math.min(fitting, MAX_ROW_HEIGHT);
+    }
+    const wholeRows = Math.max(Math.floor(available / MIN_ROW_HEIGHT - 0.5), 0);
+    return available / (wholeRows + 0.5);
+};
 
 export const SettingsSlideIn = ({
     visible,
@@ -42,7 +65,14 @@ export const SettingsSlideIn = ({
     // the real bottom edge by exactly that amount.
     const rawScreenHeight = Dimensions.get('screen').height;
     const totalSize = isCompact ? rawScreenHeight : (stripSize + panelWidth);
-    
+    const { bottom: bottomInset } = useSafeAreaInsets();
+    const compactRowHeight = isCompact
+        ? computeCompactRowHeight(
+            rawScreenHeight - stripSize - bottomInset - 2 * LIST_VERTICAL_PADDING,
+            sections.length
+        )
+        : undefined;
+
     // Start off-screen
     const animPos = useRef(new Animated.Value(-totalSize)).current;
     
@@ -141,11 +171,17 @@ export const SettingsSlideIn = ({
                     colors={gradientColors}
                     style={[panelBackgroundStyle, dynamicPanelStyle]}
                 >
-                    <View style={styles.content}>
+                    <ScrollView
+                        style={styles.content}
+                        contentContainerStyle={isCompact ? styles.contentContainerCompact : styles.contentContainer}
+                        testID="settings-slide-in-scroll"
+                    >
                         {sections.map((section) => (
                             <TouchableOpacity
                                 key={section.label}
-                                style={styles.row}
+                                style={compactRowHeight === undefined
+                                    ? styles.row
+                                    : [styles.row, styles.rowCompact, { height: compactRowHeight }]}
                                 onPress={() => handleSectionPress(section.label)}
                                 testID={`section-${section.label}`}
                             >
@@ -153,7 +189,7 @@ export const SettingsSlideIn = ({
                                 <Text style={styles.chevron}>›</Text>
                             </TouchableOpacity>
                         ))}
-                    </View>
+                    </ScrollView>
                 </BackgroundContainer>
             </Animated.View>
         </View>
@@ -177,7 +213,17 @@ const styles = StyleSheet.create({
     },
     content: {
         flex: 1,
+    },
+    contentContainer: {
         paddingTop: 20,
+        // Rows can exceed the panel height on short landscape phones; keep the last one clear of the edge
+        paddingBottom: 20,
+    },
+    contentContainerCompact: {
+        paddingVertical: LIST_VERTICAL_PADDING,
+    },
+    rowCompact: {
+        paddingVertical: 0,
     },
     row: {
         flexDirection: 'row',
