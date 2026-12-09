@@ -3,6 +3,7 @@ import { LayoutChangeEvent, NativeSyntheticEvent, StyleSheet } from 'react-nativ
 import StreetViewNativeComponent from '../../specs/StreetViewNativeComponent';
 import { StreetViewProps, StreetViewErrorReason, IPosition } from './types';
 import { useLogging, useWhyDidYouRender } from '../../hooks';
+import { useGoogleMaps } from 'incyclist-services';
 
 /**
  * The native default (2000ms) sits right on top of the real first-load time - production logs
@@ -176,8 +177,8 @@ export const StreetView = (props: StreetViewProps) => {
 
     const handleLicenseConsumed = useCallback(() => {
         onLicenseConsumed?.();
-        logEvent( {message:'streetview license consumed', cnt:1})
-    }, [onLicenseConsumed,logEvent]);
+        useGoogleMaps().logLicenseUsage('sv', { provider: 'google', licenseType: 'native' });
+    }, [onLicenseConsumed]);
 
     const handleLoaded = useCallback(() => {
         const elapsed = sentAtRef.current ? Date.now() - sentAtRef.current : undefined;

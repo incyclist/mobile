@@ -3,6 +3,8 @@ import { LayoutChangeEvent, NativeSyntheticEvent, StyleSheet } from 'react-nativ
 import SatelliteViewNativeComponent from '../../specs/SatelliteViewNativeComponent';
 import { SatelliteViewProps, SatelliteViewErrorReason, IPosition } from './types';
 import { useLogging, useWhyDidYouRender } from '../../hooks';
+import { useGoogleMaps } from 'incyclist-services';
+import { SATELLITE_LICENSE_SOURCE } from './mapsProvider';
 
 /**
  * Age at which an unanswered initial load stops holding position updates back. The
@@ -80,6 +82,8 @@ export const SatelliteView = (props: SatelliteViewProps) => {
     const handleLoaded = useCallback(() => {
         const elapsed = sentAtRef.current ? Date.now() - sentAtRef.current : undefined;
 
+        if (!loadedRef.current)
+            useGoogleMaps().logLicenseUsage('sat', SATELLITE_LICENSE_SOURCE);
         loadedRef.current = true;
         logEvent({message: 'satellite loaded', elapsed})
         onLoaded?.();
