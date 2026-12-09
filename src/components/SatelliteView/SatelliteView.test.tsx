@@ -4,6 +4,14 @@ import { SatelliteView } from './SatelliteView';
 
 jest.mock('../../specs/SatelliteViewNativeComponent', () => 'SatelliteView');
 
+const mockLogLicenseUsage = jest.fn();
+jest.mock('incyclist-services', () => ({
+    ...jest.requireActual('incyclist-services'),
+    useGoogleMaps: () => ({ logLicenseUsage: mockLogLicenseUsage }),
+}));
+
+beforeEach(() => mockLogLicenseUsage.mockClear());
+
 const P1 = { lat: 40.758, lng: -73.9855, heading: 0 };
 const P2 = { lat: 40.759, lng: -73.986, heading: 45 };
 
@@ -152,4 +160,14 @@ it('records the layout it was given', () => {
     act(() => {
         nativeProps(result).onLayout({ nativeEvent: { layout: { width: 800, height: 480 } } });
     });
+});
+
+it('logs the license usage once, on the first load only', () => {
+    const result = render(<SatelliteView position={P1} />);
+
+    act(() => { nativeProps(result).onLoaded(); });
+    act(() => { nativeProps(result).onLoaded(); });
+
+    expect(mockLogLicenseUsage).toHaveBeenCalledTimes(1);
+    expect(mockLogLicenseUsage).toHaveBeenCalledWith('sat');
 });

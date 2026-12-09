@@ -4,6 +4,14 @@ import { StreetView } from './StreetView';
 
 jest.mock('../../specs/StreetViewNativeComponent', () => 'StreetView');
 
+const mockLogLicenseUsage = jest.fn();
+jest.mock('incyclist-services', () => ({
+    ...jest.requireActual('incyclist-services'),
+    useGoogleMaps: () => ({ logLicenseUsage: mockLogLicenseUsage }),
+}));
+
+beforeEach(() => mockLogLicenseUsage.mockClear());
+
 const P1 = { lat: 40.758, lng: -73.9855, heading: 0 };
 const P2 = { lat: 40.759, lng: -73.986, heading: 90 };
 
@@ -178,4 +186,14 @@ it('stops retrying once the panorama reports no imagery', () => {
     finally {
         jest.useRealTimers();
     }
+});
+
+it('logs the license usage when the native view reports a consumed license', () => {
+    const onLicenseConsumed = jest.fn();
+    const result = render(<StreetView position={P1} onLicenseConsumed={onLicenseConsumed} />);
+
+    act(() => { nativeProps(result).onLicenseConsumed(); });
+
+    expect(mockLogLicenseUsage).toHaveBeenCalledWith('sv');
+    expect(onLicenseConsumed).toHaveBeenCalled();
 });
