@@ -194,6 +194,6 @@ it('logs the license usage when the native view reports a consumed license', () 
 
     act(() => { nativeProps(result).onLicenseConsumed(); });
 
-    expect(mockLogLicenseUsage).toHaveBeenCalledWith('sv');
+    expect(mockLogLicenseUsage).toHaveBeenCalledWith('sv', { provider: 'google', licenseType: 'native' });
     expect(onLicenseConsumed).toHaveBeenCalled();
 });

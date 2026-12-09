@@ -177,7 +177,7 @@ export const StreetView = (props: StreetViewProps) => {
 
     const handleLicenseConsumed = useCallback(() => {
         onLicenseConsumed?.();
-        useGoogleMaps().logLicenseUsage('sv');
+        useGoogleMaps().logLicenseUsage('sv', { provider: 'google', licenseType: 'native' });
     }, [onLicenseConsumed]);
 
     const handleLoaded = useCallback(() => {

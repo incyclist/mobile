@@ -169,5 +169,5 @@ it('logs the license usage once, on the first load only', () => {
     act(() => { nativeProps(result).onLoaded(); });
 
     expect(mockLogLicenseUsage).toHaveBeenCalledTimes(1);
-    expect(mockLogLicenseUsage).toHaveBeenCalledWith('sat');
+    expect(mockLogLicenseUsage).toHaveBeenCalledWith('sat', expect.objectContaining({ licenseType: 'native' }));
 });
