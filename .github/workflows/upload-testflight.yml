@@ -32,7 +32,7 @@ jobs:
       # means a React Native version carrying fmt 11.1+, not a change here.
       - name: Select Xcode
         run: |
-          XCODE=/Applications/Xcode_26.3.app
+          XCODE=/Applications/Xcode_27.2.app
           if [ ! -d "$XCODE" ]; then
             echo "::error::$XCODE is not on this runner image. Installed versions:"
             ls -d /Applications/Xcode*.app
