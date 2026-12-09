@@ -1,5 +1,5 @@
 import React from 'react';
-import { render, fireEvent, act } from '@testing-library/react-native';
+import { render, fireEvent, act, within } from '@testing-library/react-native';
 import { RouteDetailsDialog } from './RouteDetailsDialog';
 import {
     MOCK_ROUTE_POINTS, MOCK_SMOOTHED_POINTS, MOCK_SMOOTHED_ELEVATION,
@@ -571,5 +571,75 @@ describe('RouteDetailsDialog - canStart refresh on download completion', () => {
         expect(queryAllByText('Start').length).toBe(startCountBeforeDownload + 1);
         expect(getByText('Add Workout')).toBeTruthy();
         expect(getByText('Downloaded ✓')).toBeTruthy();
+    });
+});
+
+// After an iOS app update the stored file paths are repaired in the background. A route that may
+// get its download back by that repair must not offer Download or show a reason text meanwhile.
+describe('RouteDetailsDialog - stored paths being repaired', () => {
+    const videoRoute = {
+        ...mockRouteData,
+        description: { ...mockRouteData.description, hasVideo: true, downloadUrl: 'https://videos.example/r1.mp4', requiresDownload: true },
+    };
+    const repairingProps = { ...mockCardProps, canStart: false, videoChecking: true, repairing: true };
+
+    beforeEach(() => {
+        jest.clearAllMocks();
+        mockGetRouteDetailsProps.mockReturnValue(baseRouteDetailsProps());
+        mockCard.getData.mockReturnValue(videoRoute);
+        mockOnlineStatusMonitor.onlineStatus = false;
+    });
+
+    afterEach(() => {
+        mockCard.getData.mockReturnValue(mockRouteData);
+        mockOnlineStatusMonitor.onlineStatus = true;
+    });
+
+    it('offers neither Download nor Start, and shows no reason text', () => {
+        mockCard.openSettings.mockReturnValue(repairingProps);
+        const { queryByText, getByTestId } = render(<RouteDetailsDialog routeId="r1" onStart={jest.fn()} />);
+        const footer = within(getByTestId('dialog-footer'));
+        expect(footer.queryByText('Download')).toBeNull();
+        expect(footer.queryByText('Start')).toBeNull();
+        expect(queryByText('You are offline (no network)')).toBeNull();
+        expect(footer.getByText('Cancel')).toBeTruthy();
+    });
+
+    it('offers Download again once the repair has ended without finding the file', () => {
+        mockCard.openSettings.mockReturnValue(repairingProps);
+        const { queryByText } = render(<RouteDetailsDialog routeId="r1" onStart={jest.fn()} />);
+        expect(queryByText('Download')).toBeNull();
+
+        mockCard.openSettings.mockReturnValue({ ...mockCardProps, canStart: false });
+        const onRouteUpdate = mockPageObserver.on.mock.calls.find(([event]) => event === 'route-details-update')[1];
+        act(() => onRouteUpdate('r1'));
+
+        expect(queryByText('Download')).toBeTruthy();
+    });
+
+    it('offers Start once the repair has restored the download', () => {
+        mockOnlineStatusMonitor.onlineStatus = true;
+        mockCard.openSettings.mockReturnValue(repairingProps);
+        const { getByTestId } = render(<RouteDetailsDialog routeId="r1" onStart={jest.fn()} />);
+
+        mockCard.openSettings.mockReturnValue({ ...mockCardProps, canStart: true });
+        mockCard.getData.mockReturnValue({ ...videoRoute, description: { ...videoRoute.description, isDownloaded: true } });
+        const onRouteUpdate = mockPageObserver.on.mock.calls.find(([event]) => event === 'route-details-update')[1];
+        act(() => onRouteUpdate('r1'));
+
+        const footer = within(getByTestId('dialog-footer'));
+        expect(footer.getByText('Start')).toBeTruthy();
+        expect(footer.getByText('Downloaded ✓')).toBeTruthy();
+    });
+
+    it('ignores the repair update of another route', () => {
+        mockCard.openSettings.mockReturnValue(repairingProps);
+        render(<RouteDetailsDialog routeId="r1" onStart={jest.fn()} />);
+        const calls = mockCard.openSettings.mock.calls.length;
+
+        const onRouteUpdate = mockPageObserver.on.mock.calls.find(([event]) => event === 'route-details-update')[1];
+        act(() => onRouteUpdate('other'));
+
+        expect(mockCard.openSettings.mock.calls.length).toBe(calls);
     });
 });

@@ -193,8 +193,17 @@ export const RouteDetailsDialog = ({ routeId, onStart }: RouteDetailsDialogProps
         // comes back to the foreground - so this dialog is told about its own route separately
         // from the page-wide update above. Other routes' updates are ignored.
         const refreshRoute = (updatedRouteId?: string) => {
-            if (!updatedRouteId || updatedRouteId === routeId)
-                refresh();
+            if (updatedRouteId && updatedRouteId !== routeId)
+                return;
+            refresh();
+            // The repair of stored file paths after an iOS app update can give the route its
+            // download back, which changes canStart and the download state - read them again.
+            const current = service.getCard(routeId);
+            if (!current) return;
+            setCardProps(current.openSettings());
+            const descr = current.getData()?.description;
+            if (descr?.isDownloaded)
+                setDownloadRow({ routeId, title: descr.title ?? '', status: 'done' });
         };
         const observer = pageService.getPageObserver();
 
@@ -204,7 +213,7 @@ export const RouteDetailsDialog = ({ routeId, onStart }: RouteDetailsDialogProps
             observer?.off('page-update', refresh);
             observer?.off('route-details-update', refreshRoute);
         };
-    }, [pageService, routeId]);
+    }, [pageService, routeId, service]);
 
     const onClearWorkout = useCallback(() => {
         pageService.onClearWorkoutSelection();
@@ -276,10 +285,14 @@ export const RouteDetailsDialog = ({ routeId, onStart }: RouteDetailsDialogProps
     // for a video route the location of the video is still unknown.
     const canStart = !isAvi && (cardCanStart ?? true) && downloadStatus !== 'downloading' && !loading;
     const isOnline = onlineStatusMonitor.onlineStatus;
-    const canNotStartReason = getCanNotStartReason({ canStart, isAvi, isOnline });
+    // While stored file paths are repaired after an iOS app update, the route may still get its
+    // download back: it shows "Checking video…" only - no Download offer and no reason text.
+    // (Narrow read until the services version that declares `repairing` is a dependency.)
+    const repairing = (cardProps as { repairing?: boolean }).repairing === true;
+    const canNotStartReason = repairing ? undefined : getCanNotStartReason({ canStart, isAvi, isOnline });
 
     const hasDownloadUrl = !!(routeDescr.downloadUrl || (routeDescr.videoUrl?.startsWith('https://')));
-    const showDownloadButton = hasDownloadUrl || routeDescr.requiresDownload === true;
+    const showDownloadButton = !repairing && (hasDownloadUrl || routeDescr.requiresDownload === true);
 
     let downloadButtonLabel: string | undefined;
     let downloadButtonDisabled = false;
