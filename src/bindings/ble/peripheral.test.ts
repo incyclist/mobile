@@ -1,12 +1,18 @@
 import BleManager from 'react-native-ble-manager'
+import { Platform } from 'react-native'
 import { BlePeripheralRN } from './peripheral'
 
 type NativeCallback = (event: any) => void
+
+jest.mock('react-native', () => ({
+    Platform: { OS: 'ios' },
+}))
 
 jest.mock('react-native-ble-manager', () => ({
     __esModule: true,
     default: {
         connect: jest.fn(),
+        requestMTU: jest.fn(),
         disconnect: jest.fn(),
         isPeripheralConnected: jest.fn(),
         retrieveServices: jest.fn(),
@@ -67,6 +73,38 @@ describe('BlePeripheralRN', () => {
 
             expect(() => nativeCallback(null)).not.toThrow()
             expect(() => nativeCallback(undefined)).not.toThrow()
+        })
+    })
+
+    describe('connectAsync / MTU', () => {
+
+        afterEach(() => {
+            Platform.OS = 'ios'
+        })
+
+        test('requests a larger MTU on Android', async () => {
+            Platform.OS = 'android'
+            bleManager.requestMTU.mockResolvedValue(247)
+
+            await createPeripheral().connectAsync()
+
+            expect(bleManager.requestMTU).toHaveBeenCalledWith(deviceId, 247)
+        })
+
+        test('connects even if the MTU request is rejected', async () => {
+            Platform.OS = 'android'
+            bleManager.requestMTU.mockRejectedValue('rejected')
+            const peripheral = createPeripheral()
+
+            await peripheral.connectAsync()
+
+            expect(peripheral.state).toBe('connected')
+        })
+
+        test('does not request an MTU on iOS', async () => {
+            await createPeripheral().connectAsync()
+
+            expect(bleManager.requestMTU).not.toHaveBeenCalled()
         })
     })
 

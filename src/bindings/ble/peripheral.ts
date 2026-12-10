@@ -3,7 +3,7 @@ import BleManager, { AdvertisingData, Peripheral } from 'react-native-ble-manage
 import { BleRawPeripheral, BleService, BleServiceData, DiscoverResult } from './types'
 import { BleServiceRN } from './service'
 import { BleRawCharacteristicRN } from './characteristics'
-import {  EventSubscription} from 'react-native'
+import {  EventSubscription, Platform } from 'react-native'
 import { matches } from './utils'
 import { EventLogger } from 'gd-eventlog'
 
@@ -16,6 +16,10 @@ const DISCONNECT_VERIFY_INTERVAL = 100
 // never sees a disconnect). A reconnect must therefore not start before this time has passed.
 const LINK_IDLE_SETTLE_TIME = 2000
 const lastDisconnect: Record<string,number> = {}
+
+// Android keeps the default ATT MTU of 23 bytes (20 bytes per notification) unless a larger one is requested, longer
+// notifications are cut off. iOS negotiates the MTU on its own
+const ANDROID_MTU = 247
 
 export class BlePeripheralRN
     extends EventEmitter
@@ -48,6 +52,7 @@ export class BlePeripheralRN
         await this.waitForLinkIdle()
         await BleManager.connect(this.id!)
         this.state = 'connected'
+        await this.requestLargerMtu()
 
         this.subDisconnect = BleManager.onDisconnectPeripheral((event) => {
             try {
@@ -66,6 +71,20 @@ export class BlePeripheralRN
                 this.logger.logEvent({message:'error', fn:'onDisconnectPeripheral', error:err.message, stack:err.stack})
             }
         })
+    }
+
+    private async requestLargerMtu(): Promise<void> {
+        if (Platform.OS!=='android')
+            return
+
+        try {
+            const mtu = await BleManager.requestMTU(this.id!, ANDROID_MTU)
+            this.logger.logEvent({message:'MTU negotiated', address:this.id, mtu})
+        }
+        catch(err:any) {
+            // not fatal: the connection still works with the default MTU
+            this.logger.logEvent({message:'error', fn:'requestMTU', address:this.id, error:err?.message ?? err})
+        }
     }
 
     /**
