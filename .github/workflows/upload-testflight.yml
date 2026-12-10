@@ -2,6 +2,11 @@ name: iOS — Build & Upload to TestFlight
 
 on:
   workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'Dry run: build and export the IPA, but skip the TestFlight upload'
+        type: boolean
+        default: false
 
 jobs:
   build-and-upload:
@@ -217,6 +222,7 @@ jobs:
 
       # ── Upload to TestFlight ─────────────────────────────────────────────────
       - name: Upload to App Store Connect
+        if: ${{ !inputs.dry_run }}
         env:
           API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
           API_ISSUER_ID: ${{ secrets.APPLE_API_ISSUER_ID }}
