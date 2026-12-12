@@ -4,7 +4,7 @@ import { BleRawPeripheral, BleService, BleServiceData, DiscoverResult } from './
 import { BleServiceRN } from './service'
 import { BleRawCharacteristicRN } from './characteristics'
 import {  EventSubscription, Platform } from 'react-native'
-import { matches } from './utils'
+import { errorText, matches } from './utils'
 import { EventLogger } from 'gd-eventlog'
 
 
@@ -33,6 +33,7 @@ export class BlePeripheralRN
     public state: string = 'disconnected'
     private subDisconnect: EventSubscription|undefined
     private logger = new EventLogger('BLE')
+    private disconnecting: Promise<void> | undefined
 
     constructor(private peripheral: Peripheral) {
         super()
@@ -83,7 +84,7 @@ export class BlePeripheralRN
         }
         catch(err:any) {
             // not fatal: the connection still works with the default MTU
-            this.logger.logEvent({message:'error', fn:'requestMTU', address:this.id, error:err?.message ?? err})
+            this.logger.logEvent({message:'MTU request failed', address:this.id, reason:errorText(err)})
         }
     }
 
@@ -96,6 +97,12 @@ export class BlePeripheralRN
      * restarted.
      */
     async disconnectAsync(): Promise<void> {
+        // several callers can disconnect the same peripheral at once (e.g. when Bluetooth is switched off): share one disconnect
+        this.disconnecting ??= this.disconnectNative().finally( ()=>{ this.disconnecting = undefined })
+        return this.disconnecting
+    }
+
+    private async disconnectNative(): Promise<void> {
         const id = this.id!
         try {
             await BleManager.disconnect(id, true)
@@ -111,7 +118,7 @@ export class BlePeripheralRN
             }
         }
         catch(err:any) {
-            this.logger.logEvent({message:'error', fn:'disconnectAsync', address:id, error:err?.message})
+            await this.logDisconnectFailure(id, err)
         }
 
         lastDisconnect[id] = Date.now()
@@ -134,6 +141,24 @@ export class BlePeripheralRN
         }
     }
 
+    /** with Bluetooth switched off the links are gone already, so a failing disconnect is expected and no error */
+    private async logDisconnectFailure(id:string, err:any): Promise<void> {
+        const reason = errorText(err)
+        if (await this.isBluetoothOn())
+            this.logger.logEvent({message:'error', fn:'disconnectAsync', address:id, error:reason})
+        else
+            this.logger.logEvent({message:'disconnect failed', address:id, reason, bluetooth:'off'})
+    }
+
+    private async isBluetoothOn(): Promise<boolean> {
+        try {
+            return (await BleManager.checkState())==='on'
+        }
+        catch {
+            return true
+        }
+    }
+
     private async waitForNativeDisconnect(id:string, start:number=Date.now()): Promise<boolean> {
         const connected = await this.isNativeConnected(id)
         if (!connected || Date.now()-start >= DISCONNECT_VERIFY_TIMEOUT)
@@ -148,7 +173,7 @@ export class BlePeripheralRN
             return await BleManager.isPeripheralConnected(id)
         }
         catch(err:any) {
-            this.logger.logEvent({message:'error', fn:'isPeripheralConnected', address:id, error:err?.message})
+            this.logger.logEvent({message:'error', fn:'isPeripheralConnected', address:id, error:errorText(err)})
             return false
         }
     }
@@ -174,7 +199,7 @@ export class BlePeripheralRN
 
         }
         catch(err:any) {
-            this.logger.logEvent({message:'error', fn:'discoverServicesAsync', address:this.id, error:err?.message})
+            this.logger.logEvent({message:'error', fn:'discoverServicesAsync', address:this.id, error:errorText(err)})
             return []
         }
     }
@@ -236,7 +261,7 @@ export class BlePeripheralRN
             return res;
         }
         catch(err:any) {
-            this.logger.logEvent({message:'error', fn:'discoverSomeServicesAndCharacteristicsAsync', address:this.id, error:err?.message})
+            this.logger.logEvent({message:'error', fn:'discoverSomeServicesAndCharacteristicsAsync', address:this.id, error:errorText(err)})
             return {services:[], characteristics:[]}
         }
 

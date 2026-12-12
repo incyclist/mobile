@@ -16,6 +16,7 @@ jest.mock('react-native-ble-manager', () => ({
         disconnect: jest.fn(),
         isPeripheralConnected: jest.fn(),
         retrieveServices: jest.fn(),
+        checkState: jest.fn(),
         onDisconnectPeripheral: jest.fn(),
     },
 }))
@@ -101,6 +102,18 @@ describe('BlePeripheralRN', () => {
             expect(peripheral.state).toBe('connected')
         })
 
+        test('a failing MTU request is logged as info, with the reason, not as error', async () => {
+            Platform.OS = 'android'
+            bleManager.requestMTU.mockRejectedValue('Error requesting MTU status = 129')
+            const peripheral = createPeripheral()
+            const logEvent = jest.spyOn((peripheral as any).logger, 'logEvent')
+
+            await peripheral.connectAsync()
+
+            expect(logEvent).toHaveBeenCalledWith(expect.objectContaining({ message: 'MTU request failed', reason: 'Error requesting MTU status = 129' }))
+            expect(logEvent).not.toHaveBeenCalledWith(expect.objectContaining({ message: 'error' }))
+        })
+
         test('does not request an MTU on iOS', async () => {
             await createPeripheral().connectAsync()
 
@@ -169,6 +182,44 @@ describe('BlePeripheralRN', () => {
 
             await expect(peripheral.disconnectAsync()).resolves.toBeUndefined()
             expect(peripheral.state).toBe('disconnected')
+        })
+    })
+
+    describe('disconnectAsync - failures', () => {
+
+        beforeEach(() => {
+            bleManager.isPeripheralConnected.mockResolvedValue(false)
+            bleManager.disconnect.mockRejectedValue('Peripheral not found')
+        })
+
+        test('Bluetooth switched off: not logged as error', async () => {
+            bleManager.checkState.mockResolvedValue('off' as any)
+            const peripheral = createPeripheral()
+            const logEvent = jest.spyOn((peripheral as any).logger, 'logEvent')
+
+            await peripheral.disconnectAsync()
+
+            expect(logEvent).toHaveBeenCalledWith(expect.objectContaining({ message: 'disconnect failed', reason: 'Peripheral not found' }))
+            expect(logEvent).not.toHaveBeenCalledWith(expect.objectContaining({ message: 'error' }))
+        })
+
+        test('Bluetooth on: logged as error, including the text of the rejection', async () => {
+            bleManager.checkState.mockResolvedValue('on' as any)
+            const peripheral = createPeripheral()
+            const logEvent = jest.spyOn((peripheral as any).logger, 'logEvent')
+
+            await peripheral.disconnectAsync()
+
+            expect(logEvent).toHaveBeenCalledWith(expect.objectContaining({ message: 'error', fn: 'disconnectAsync', error: 'Peripheral not found' }))
+        })
+
+        test('concurrent calls share one native disconnect', async () => {
+            bleManager.disconnect.mockResolvedValue(undefined as any)
+            const peripheral = createPeripheral()
+
+            await Promise.all([peripheral.disconnectAsync(), peripheral.disconnectAsync()])
+
+            expect(bleManager.disconnect).toHaveBeenCalledTimes(1)
         })
     })
 

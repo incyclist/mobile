@@ -84,3 +84,13 @@ export const fullUUID = (str:string):string => {
     return parts.join('-')
 
 }
+
+/**
+ * react-native-ble-manager rejects with the plain string that the native module reports (not with an Error),
+ * so `err.message` is undefined for most failures
+ */
+export const errorText = (err:any):string => {
+    if (err===undefined || err===null)
+        return 'unknown'
+    return err.message ?? String(err)
+}
