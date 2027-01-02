@@ -1863,7 +1863,7 @@ PODS:
     - ReactCommon/turbomodule/core
     - ReactNativeDependencies
     - Yoga
-  - react-native-view-shot (4.0.3):
+  - react-native-view-shot (5.1.1):
     - hermes-engine
     - RCTRequired
     - RCTTypeSafety
@@ -2956,7 +2956,7 @@ SPEC CHECKSUMS:
   react-native-safe-area-context: 7cfe4bdd6a0101a06ac86e539ebd8aab45b6e113
   react-native-tcp-socket: 413effb76bbb2a778601c8f3327fbb0b573ed838
   react-native-video: e675a53f4b4be60942781bd0c8476059a3a38a0b
-  react-native-view-shot: 0273e215bc886c8d604236960cc3ab1e3dccf390
+  react-native-view-shot: 4889858ecc217aee29c22b1e8d119ae531abe768
   react-native-zeroconf: 14d6e0ee473f6abeb61573d9d0f5f6940a1fec4a
   React-NativeModulesApple: cfc692440e333764c7533669ef93a649e20b9754
   React-networking: 0114b601d84e7c353fd75afcb01f1f052d082939
