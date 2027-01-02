@@ -5,11 +5,20 @@ import { Icon } from '../../Icon';
 import { IconName } from '../../Icon/types';
 import { useLogging } from '../../../hooks';
 
+const NO_FILES_HINT = "Files can't be opened on this device. ";
+const SHARING_HINT = 'Videos on your computer?';
+// Route Sharing offers the video routes of the desktop app, no other files
+const SHARING_INSTEAD_HINT = 'Add your video routes to Incyclist on your computer and ride them here.';
+
+const LINK_HIT_SLOP = { top: 12, bottom: 12, left: 8, right: 8 };
+
 interface LandingViewProps {
     compact: boolean;
-    onAddGpx: () => void;
+    /** The tile is only shown if provided. */
+    onAddGpx?: () => void;
     onAddVideoRoute: () => void;
-    onSelectFolder: () => void;
+    /** The tile is only shown if provided. */
+    onSelectFolder?: () => void;
     /** Opens the route server add view. The tile is only shown if provided. */
     onAddRouteServer?: () => void;
     /** Opens Route Sharing. The link is only shown if provided. */
@@ -61,7 +70,7 @@ export const LandingView = ({
 
     const handleAddGpx = useCallback(() => {
         logEvent({ message: 'button clicked', button: 'add-gpx', eventSource: 'user' });
-        onAddGpx();
+        onAddGpx?.();
     }, [logEvent, onAddGpx]);
 
     const handleAddVideoRoute = useCallback(() => {
@@ -71,7 +80,7 @@ export const LandingView = ({
 
     const handleSelectFolder = useCallback(() => {
         logEvent({ message: 'button clicked', button: 'import-library', eventSource: 'user' });
-        onSelectFolder();
+        onSelectFolder?.();
     }, [logEvent, onSelectFolder]);
 
     const handleAddRouteServer = useCallback(() => {
@@ -84,16 +93,20 @@ export const LandingView = ({
         onUseRouteSharing?.();
     }, [logEvent, onUseRouteSharing]);
 
+    const canImportFiles = !!onAddGpx || !!onSelectFolder;
+
     return (
         <View style={[styles.container, compact && styles.containerCompact]}>
             <View style={styles.optionsContainer}>
-                <OptionTile 
-                    icon='plus' 
-                    title='Add GPX' 
-                    subtitle='Individual route file' 
-                    onPress={handleAddGpx} 
-                    compact={compact} 
-                />
+                {onAddGpx && (
+                    <OptionTile
+                        icon='plus'
+                        title='Add GPX'
+                        subtitle='Individual route file'
+                        onPress={handleAddGpx}
+                        compact={compact}
+                    />
+                )}
                 {showVideoRouteOption && (
                     <OptionTile
                         icon='plus'
@@ -103,13 +116,15 @@ export const LandingView = ({
                         compact={compact}
                     />
                 )}
-                <OptionTile 
-                    icon='import-route' 
-                    title='Import Video Library' 
-                    subtitle='Scan folder for videos' 
-                    onPress={handleSelectFolder} 
-                    compact={compact} 
-                />
+                {onSelectFolder && (
+                    <OptionTile
+                        icon='import-route'
+                        title='Import Video Library'
+                        subtitle='Scan folder for videos'
+                        onPress={handleSelectFolder}
+                        compact={compact}
+                    />
+                )}
                 {onAddRouteServer && (
                     <OptionTile
                         icon='plus'
@@ -119,17 +134,19 @@ export const LandingView = ({
                         compact={compact}
                     />
                 )}
-                {onUseRouteSharing && (
-                    <Text style={styles.linkLine}>
-                        {'Videos on your computer? '}
-                        <Text
-                            style={styles.link}
-                            onPress={handleUseRouteSharing}
-                            accessibilityRole="link"
-                        >
-                            Use Route Sharing
+                {(onUseRouteSharing || !canImportFiles) && (
+                    <View style={[styles.linkLine, !canImportFiles && styles.linkBelow]}>
+                        <Text style={styles.linkHint}>
+                            {!canImportFiles && NO_FILES_HINT}
+                            {onUseRouteSharing && (canImportFiles ? SHARING_HINT : SHARING_INSTEAD_HINT)}
                         </Text>
-                    </Text>
+                        {/* not a link inside the text: a TV remote can't reach that */}
+                        {onUseRouteSharing && (
+                            <TouchableOpacity onPress={handleUseRouteSharing} hitSlop={LINK_HIT_SLOP} accessibilityRole="link" style={[styles.linkButton, !canImportFiles && styles.linkButtonBelow]}>
+                                <Text style={styles.link}>Use Route Sharing</Text>
+                            </TouchableOpacity>
+                        )}
+                    </View>
                 )}
             </View>
         </View>
@@ -185,12 +202,32 @@ const styles = StyleSheet.create({
         fontSize: textSizes.smallText,
     },
     linkLine: {
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        justifyContent: 'center',
+        alignItems: 'center',
+        marginTop: 12,
+    },
+    // centred below the text, where Up from the Close button finds it as well
+    linkBelow: {
+        flexDirection: 'column',
+        flexWrap: 'nowrap',
+    },
+    // room for the focus ring of a TV
+    linkButton: {
+        paddingHorizontal: 8,
+        paddingVertical: 4,
+    },
+    linkButtonBelow: {
+        marginTop: 4,
+    },
+    linkHint: {
         fontSize: textSizes.smallText,
         color: colors.disabled,
         textAlign: 'center',
-        marginTop: 12,
     },
     link: {
+        fontSize: textSizes.smallText,
         color: colors.link,
         fontWeight: '700',
     },
