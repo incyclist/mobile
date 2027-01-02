@@ -629,7 +629,7 @@ const styles = StyleSheet.create({
         elevation: 10,
     },
     placeholderContainer: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         justifyContent: 'center',
         alignItems: 'center',
         backgroundColor: colors.background,

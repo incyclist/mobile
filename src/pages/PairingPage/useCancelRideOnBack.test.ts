@@ -17,7 +17,7 @@ describe('useCancelRideOnBack', () => {
         pressBack = undefined;
         Object.defineProperty(Platform, 'OS', { configurable: true, get: () => 'android' });
         jest.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
-            pressBack = handler;
+            pressBack = () => handler({} as any);
             return { remove: () => { pressBack = undefined; } };
         });
     });

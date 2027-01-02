@@ -25,8 +25,8 @@ export class CryptoBinding implements ICryptoBinding {
     generateKeyPairSync(type: KeyType, options: GenerateKeyPairOptions): KeyPair {
         const result = crypto.generateKeyPairSync(type as any, options as any);
         return {
-            publicKey: result.publicKey as string | Buffer,
-            privateKey: result.privateKey as string | Buffer
+            publicKey: result.publicKey as unknown as string | Buffer,
+            privateKey: result.privateKey as unknown as string | Buffer
         };
     }
 

@@ -902,7 +902,7 @@ const styles = StyleSheet.create({
         position: 'absolute',
     },
     backdrop: {
-        ...StyleSheet.absoluteFillObject,
+        ...StyleSheet.absoluteFill,
         justifyContent: 'center',
         alignItems: 'center',
     },

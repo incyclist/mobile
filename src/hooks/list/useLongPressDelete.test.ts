@@ -103,7 +103,7 @@ describe('useLongPressDelete', () => {
 
         act(() => result.current.onLongPress());
         let handled: boolean | null | undefined;
-        act(() => { handled = addEventListener.mock.calls[0][1](); });
+        act(() => { handled = addEventListener.mock.calls[0][1]({} as any); });
 
         expect(handled).toBe(true);
         expect(result.current.open).toBe(false);

@@ -1,5 +1,5 @@
 module.exports = {
-  preset: 'react-native',
+  preset: '@react-native/jest-preset',
   setupFilesAfterEnv: ['./__tests__/jest.setup.ts'],
   testPathIgnorePatterns: ['/node_modules/', '__tests__/jest.setup.ts'],
   transformIgnorePatterns: [
